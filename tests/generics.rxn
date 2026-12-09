@@ -1,0 +1,60 @@
+import a;
+import a;
+
+struct Box<T> {
+    T value;
+
+    fn get() T {
+        return this.value;
+    }
+
+    fn set(T v) {
+        this.value = v;
+    }
+
+    static fn make(T v) Box<T> {
+        return Box<T>{v};
+    }
+}
+
+fn identity<T>(T value) T {
+    return value;
+}
+
+struct Pair<A, B> {
+    A first;
+    B second;
+
+    fn swapped() Pair<B, A> {
+        return Pair<B, A>{this.second, this.first};
+    }
+}
+
+fn maximum<T>(T left, T right) T {
+    if (left > right) return left;
+    return right;
+}
+
+test "generic structs" {
+    Box<int> box = Box<int>::make(41);
+    box.set(box.get() + 1);
+    @assert(box.get() == 42, "generic box stores a value");
+    @assert(Box<int>{7}.get() == 7, "generic struct literal");
+}
+
+test "generic functions" {
+    @assert(identity(7) == 7, "identity int");
+    @assert(identity(true), "identity bool");
+    @assert(maximum(3, 9) == 9, "maximum int");
+    @assert(maximum(2.5, 1.5) == 2.5, "maximum float");
+}
+
+test "generic struct nesting" {
+    Pair<int, bool> pair = Pair<int, bool>{1, true};
+    Pair<bool, int> swapped = pair.swapped();
+    @assert(swapped.first && swapped.second == 1, "pair swap");
+}
+
+test "imported module is emitted once" {
+    x();
+}

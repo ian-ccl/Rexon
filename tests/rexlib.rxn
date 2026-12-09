@@ -6,6 +6,11 @@ import collections;
 import char;
 import string;
 import memory;
+import array;
+import sort;
+import random;
+import bits;
+import noise;
 
 test "RexLib geometry and animation" {
     rexgfx::vec2 origin = rexgfx::vec(0.0, 0.0);
@@ -63,6 +68,14 @@ test "RexLib chars strings and memory" {
     int? position = rexstring::find_char("hello", 'l');
     @assert(rexstring::length("hello") == 5 && position.? == 2 &&
             rexstring::count_char("hello", 'l') == 2, "string search");
+    @assert(rexchar::is_vowel('e') && !rexchar::is_vowel('r') &&
+            rexchar::is_printable('a') && rexchar::is_control('\n') &&
+            rexchar::is_hex_digit('F'), "extended character classes");
+    int? substring = rexstring::find_substring("rexengine", "engine");
+    @assert(substring.? == 3 && rexstring::contains_substring("rexon", "xon") &&
+            rexstring::count_substring("aaaa", "aa") == 2 &&
+            rexstring::equals_ignore_case("Rex", "rEX") &&
+            rexstring::compare("abc", "abd") < 0, "extended string helpers");
 
     bool ok = false;
     int* first = new(&ok) int{10};
@@ -71,4 +84,52 @@ test "RexLib chars strings and memory" {
             "pointer swap");
     delete first;
     delete second;
+}
+
+test "RexLib arrays and sorting" {
+    bool ok = false;
+    int[] values = new(&ok) int[]{5, 2, 9, 1, 5, 6};
+    @assert(ok && rexarray::total(values) == 28, "array total");
+    @assert(rexarray::max_value(values).? == 9 &&
+            rexarray::min_value(values).? == 1, "array min and max");
+    @assert(rexarray::count(values, 5) == 2 &&
+            rexarray::index_of(values, 9).? == 2, "array count and index");
+    rexarray::reverse(values);
+    @assert(values[0] == 6 && values[5] == 5, "array reverse");
+
+    rexsort::insertion(values);
+    @assert(rexarray::is_sorted(values), "insertion sort");
+    @assert(rexsort::binary_search(values, 6) != null, "binary search hit");
+    @assert(rexsort::binary_search(values, 7) == null, "binary search miss");
+    @assert(rexsort::lower_bound(values, 5) == 2, "lower bound");
+    @assert(rexarray::rotate_left(values, 2) &&
+            rexarray::rotate_left(values, -2) &&
+            rexarray::is_sorted(values), "array rotation");
+    delete values;
+}
+
+test "RexLib random bits and noise" {
+    rexrandom::seed(1234);
+    int first = rexrandom::next();
+    rexrandom::seed(1234);
+    @assert(first == rexrandom::next(), "deterministic random");
+    int ranged = rexrandom::range(5, 10);
+    @assert(ranged >= 5 && ranged < 10, "random range");
+    float unit = rexrandom::next_float();
+    @assert(unit >= 0.0 && unit < 1.0, "random float");
+
+    @assert(rexbits::popcount(7) == 3, "popcount");
+    @assert(rexbits::is_set(8, 3) && !rexbits::is_set(8, 2), "bit test");
+    @assert(rexbits::set_bit(0, 4) == 16 &&
+            rexbits::clear_bit(31, 0) == 30 &&
+            rexbits::toggle_bit(1, 0) == 0, "bit write");
+    @assert(rexbits::next_power_of_two(9).? == 16, "bit power of two");
+    @assert(rexbits::next_power_of_two(0) == null, "bit power of two zero");
+    @assert(rexbits::leading_zeros(1) == 63, "leading zeros");
+
+    float noise = rexnoise::value1d(1.5);
+    @assert(noise >= -1.0 && noise <= 1.0, "value noise range");
+    float fractal = rexnoise::fractal1d(0.3, 4);
+    @assert(fractal >= -1.0 && fractal <= 1.0, "fractal noise range");
+    @assert(rexnoise::hash_int(42) == rexnoise::hash_int(42), "hash deterministic");
 }

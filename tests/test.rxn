@@ -1,4 +1,14 @@
 import a;
+
+// Opaque enum declaration: valid without a body.
+enum OpaqueOnly;
+enum Forward;
+
+enum Forward {
+    First,
+    Second
+}
+
 enum TestResult {
     Passed,
     Failed
@@ -60,6 +70,18 @@ test "arithmetic and optionals" {
 
     int? invalid = divide(20, 0, &err);
     @assert(!invalid && err == 1, "optional failure");
+}
+
+test "enum forward declaration" {
+    Forward value = Forward::Second;
+    @assert(value == Forward::Second, "opaque enum declaration");
+}
+
+test "c cast" {
+    int value = 42;
+    int* ptr = &value;
+    char* raw = @c_cast(char*, ptr);
+    @assert(@cast(int, *raw) == 42, "c cast between pointer types");
 }
 
 test "arrays pointers and strings" {

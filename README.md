@@ -1,7 +1,8 @@
 # Rexon
 
-Rexon 1.0 es un lenguaje pequeño que se transpila a C++26. El compilador se llama
-`rexonc` y usa `clang++` para generar el ejecutable final.
+Rexon 1.1 es un lenguaje pequeño que se transpila a C++26. El compilador se llama
+`rexonc` y selecciona automáticamente un compilador de C++: usa `$CXX` si está
+definido y, si no, prueba `clang++`, `g++` y `c++`.
 
 ## Compilar el compilador
 
@@ -9,6 +10,8 @@ Desde este directorio:
 
 ```sh
 clang++ -std=c++26 -O2 main.cpp cli.cpp -o rexonc
+# o, si no hay clang++:
+g++ -std=c++26 -O2 main.cpp cli.cpp -o rexonc
 ```
 
 También se puede generar el header estándar incluido por Rexon:
@@ -123,6 +126,37 @@ counter.increment();
 Los métodos pueden ser normales o `static fn`. La inicialización de miembros y
 la inicialización agregada de structs siguen las reglas de C++.
 
+Un enum también se puede declarar sin cuerpo, como `enum E;`. Se traduce a una
+declaración opaca de C++ (`enum class E;`) y permite adelantar el tipo antes de
+definirlo.
+
+### Genéricos
+
+Structs y funciones aceptan parámetros de tipo entre `<>`. Se traducen a
+plantillas (`template`) de C++ y los tipos se infieren igual que en C++:
+
+```rexon
+struct Box<T> {
+    T value;
+
+    fn get() T { return this.value; }
+    fn set(T v) { this.value = v; }
+    static fn make(T v) Box<T> { return Box<T>{v}; }
+}
+
+fn identity<T>(T value) T {
+    return value;
+}
+
+Box<int> box = Box<int>::make(41);
+box.set(box.get() + 1);
+@assert(identity(box.get()) == 42, "caja genérica");
+```
+
+Los tipos primitivos dentro de los argumentos genéricos se convierten a su
+equivalente C++ (`Box<int>` pasa a `Box<std::int64_t>`). Las restricciones se
+aceptan con la forma `T: Trait` y se conservan como comentario del parámetro.
+
 ### Alias de tipos externos
 
 `extern_type` crea un alias Rexon para un tipo C++ existente. El tipo de la
@@ -228,6 +262,7 @@ Los builtins proporcionados por el runtime son:
 @print("valor = {}\n", value);
 @assert(value > 0, "value debe ser positivo");
 int converted = @cast(int, value);
+char* raw = @c_cast(char*, pointer);
 @exit(1);
 
 bool exists = @fexists("file.txt");
@@ -239,6 +274,9 @@ auto user_entry = @getline();
 int status = @shell("echo hola");
 @shell("bash", "echo ejecutado con bash");
 ```
+
+`@c_cast(T, o)` genera un C cast (`((T)(o))`), útil cuando `@cast` (que usa
+`static_cast`) no permite la conversión, por ejemplo entre tipos de puntero.
 
 `@shell` ejecuta un comando y devuelve su código de salida. Con un solo
 argumento usa el intérprete predeterminado del sistema; con dos argumentos se
@@ -308,7 +346,11 @@ importa y en los directorios indicados con `-I`:
 ```
 
 Los imports se procesan una sola vez y los ciclos se ignoran después de la
-primera visita. También se pueden declarar namespaces:
+primera visita. Además, el compilador separa declaraciones y definiciones: todas
+las declaraciones de todos los módulos se emiten primero y después las
+definiciones, de modo que un módulo puede importarse varias veces y las
+referencias entre módulos no dependen del orden de los imports. También se pueden
+declarar namespaces:
 
 ```rexon
 namespace app {
@@ -322,6 +364,15 @@ El directorio `RexLib/` incluye módulos listos para importar con `-I`:
 
 - `math`: operaciones numéricas, conversiones de ángulos y aritmética segura.
 - `collections`: suma, producto, búsqueda y conteo para arrays de enteros.
+- `array`: relleno, copia, inversión, rotación, orden, mínimo/máximo y conteo
+  sobre slices de enteros sin reservar memoria.
+- `sort`: ordenamiento por inserción, selección y burbuja, además de búsqueda
+  binaria y `lower_bound`.
+- `random`: generador xorshift64* determinista con semilla, rangos, flotantes,
+  probabilidades y elección aleatoria.
+- `bits`: operaciones de bits, popcount, ceros iniciales, inversión, rotación y
+  siguiente potencia de dos.
+- `noise`: ruido de valor 1D/2D y fractal determinista para terreno y animación.
 - `char`: clasificación ASCII, conversión de mayúsculas/minúsculas y dígitos
   hexadecimales.
 - `string`: longitud, comparación, prefijos, sufijos y búsqueda sobre slices
@@ -346,6 +397,32 @@ rexgfx::vec2 player = rexgfx::vec(10.0, 4.0);
 rexgfx::rect screen = rexgfx::make_rect(0.0, 0.0, 800.0, 600.0);
 @assert(rexgfx::contains(screen, player), "player fuera de pantalla");
 ```
+
+Los módulos de datos trabajan sobre slices existentes, así que se combinan sin
+reservar memoria adicional:
+
+```rexon
+import array;
+import sort;
+import random;
+import bits;
+import noise;
+
+bool ok = false;
+int[] scores = new(&ok) int[]{42, 7, 19, 7, 3};
+rexsort::insertion(scores);              // 3, 7, 7, 19, 42
+int? position = rexsort::binary_search(scores, 19);
+rexarray::rotate_left(scores, 1);        // 7, 7, 19, 42, 3
+rexrandom::seed(2026);
+int roll = rexrandom::range(1, 7);       // 1..6
+float terrain = rexnoise::fractal1d(roll * 0.25, 4);
+@assert(rexbits::popcount(roll) >= 1 && position != null, "datos");
+delete scores;
+```
+
+`rexrandom` es determinista: la misma semilla produce la misma secuencia, lo que
+facilita reproducir partidas y pruebas. `rexnoise` también es determinista y
+devuelve valores en `[-1, 1]`.
 
 El runtime ofrece `@cwd()`, `@env(name)`, `@mkdir(path)`, `@remove(path)` y
 `@sleep(milliseconds)` para programas que necesitan interactuar con su entorno.
